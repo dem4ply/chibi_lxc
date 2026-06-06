@@ -10,3 +10,5 @@ jedi
 pipdeptree
 rope
 ropevim
+twine
+build
