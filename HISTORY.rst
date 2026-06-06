@@ -2,6 +2,11 @@
 History
 =======
 
+1.0.1 (2026-06-06)
+------------------
+
+* se agrego una excepcion para cuando sea root no use la env var de USER
+
 0.0.1 (2020-04-05)
 ------------------
 
