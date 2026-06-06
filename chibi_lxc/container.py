@@ -270,7 +270,10 @@ class Container( metaclass=Container_meta ):
             config.lxc.mount.entry = [ config.lxc.mount.entry ]
             entries = config.lxc.mount.entry
 
-        mount_entry = mount_entry.replace( '$USER', os.environ[ 'USER' ] )
+        if os.getuid() != 0:
+            mount_entry = mount_entry.replace( '$USER', os.environ[ 'USER' ] )
+        else:
+            mount_entry = mount_entry.replace( '$USER', 'root' )
         if mount_entry not in entries:
             entries.append( mount_entry )
             cls.config.open().write( config )
