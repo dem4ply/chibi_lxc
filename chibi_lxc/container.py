@@ -123,6 +123,9 @@ class Container( metaclass=Container_meta ):
     provision_root = Chibi_path( 'home/chibi/provision/' )
     provision_folders = Chibi_atlas()
     mounts = Chibi_atlas()
+    id_map = None
+    lxc_include = None
+    lxc_apparmor_profile = None
     scripts = None
     status_scripts = None
     extra_hosts = None
@@ -234,8 +237,34 @@ class Container( metaclass=Container_meta ):
         return result
 
     @classmethod
+    def proccess_config( cls ):
+        if cls.id_map:
+            config = cls.config.open().read()
+            config.lxc.idmap = cls.id_map
+            cls.config.open().write( config )
+
+        if cls.lxc_include:
+            if not isinstance( cls.lxc_include, list ):
+                raise NotImplementedError(
+                    "no esta implementado si include no es una lista" )
+            config = cls.config.open().read()
+            includes = config.lxc.include
+            includes = list( set( includes + cls.lxc_include ) )
+            config.lxc.include = includes
+            cls.config.open().write( config )
+
+        if cls.lxc_apparmor_profile:
+            config = cls.config.open().read()
+            if 'apparmor' not in config.lxc:
+                config.lxc.apparmor = Chibi_atlas()
+            config.lxc.apparmor.profile = cls.lxc_apparmor_profile
+            cls.config.open().write( config )
+
+    @classmethod
     def provision( cls ):
         hosts = configuration.chibi_lxc.hosts
+
+        cls.proccess_config()
 
         for mount_entry in cls.mounts:
             cls.add_mount_entry( mount_entry )
