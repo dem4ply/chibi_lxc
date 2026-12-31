@@ -10,6 +10,12 @@ from chibi_hybrid import Class_property
 from chibi_lxc.file.config import Chibi_lxc_config
 from chibi_donkey.donkey import Donkey
 from chibi.config import configuration
+from chibi_lxc.snippets import (
+    find_forward_port_in_rules,
+    get_iptables_nat_list,
+    rule_is_for_host,
+    build_iptables_port_forward,
+)
 
 
 donkey = Donkey( '.' )
@@ -56,6 +62,13 @@ class Container_meta( type ):
         equal_names = ( clsobj.name == name for name in names )
         if any( equal_names ):
             clsobj.name = clsobj.__name__
+
+        if clsobj.ports_forward:
+            if not isinstance( clsobj.ports_forward, list ):
+                raise NotImplementedError(
+                    "no esta implementado que port forward no sea una lista" )
+            clsobj.ports_forward = list( map(
+                Chibi_atlas, clsobj.ports_forward ) )
 
         return clsobj
 
@@ -129,6 +142,7 @@ class Container( metaclass=Container_meta ):
     scripts = None
     status_scripts = None
     extra_hosts = None
+    ports_forward = None
 
     delegate = True
 
@@ -144,9 +158,26 @@ class Container( metaclass=Container_meta ):
             return lxc
 
     @Class_property
+    def force_user( cls ):
+        try:
+            return cls._force_user
+        except AttributeError:
+            return None
+
+    @force_user.setter
+    def force_user( cls, value ):
+        cls._force_user = value
+
+    @Class_property
     def info( cls ):
         try:
-            result = cls.lxc.Info.name( cls.name ).run()
+            if cls.force_user:
+                info = cls.lxc.Info.name( cls.name )
+                info.add_args(
+                    f"--lxcpath=/home/{cls.force_user}/.local/share/lxc" )
+                result = info.run()
+            else:
+                result = cls.lxc.Info.name( cls.name ).run()
         except Result_error as e:
             raise Not_exists_error( e.result.error ) from e
         if not result:
@@ -158,6 +189,10 @@ class Container( metaclass=Container_meta ):
         if os.getuid() != 0:
             return Chibi_path(
                 f'~/.local/share/lxc/{cls.name}/config',
+                chibi_file_class=Chibi_lxc_config )
+        if cls.force_user:
+            return Chibi_path(
+                f'/home/{cls.force_user}/.local/share/lxc/{cls.name}/config',
                 chibi_file_class=Chibi_lxc_config )
         return Chibi_path(
             f'/var/lib/lxc/{cls.name}/config',
@@ -394,3 +429,24 @@ class Container( metaclass=Container_meta ):
         if script.endswith( 'py' ):
             return 'python3', script
         return 'bash', script
+
+    @classmethod
+    def build_iptables_portforward( cls ):
+        if not cls.ports_forward:
+            return
+        table = get_iptables_nat_list()
+        for forward in cls.ports_forward:
+            rule = find_forward_port_in_rules(
+                forward, table.PREROUTING.rules )
+            info = cls.info
+            if rule:
+                if not rule_is_for_host( info.ip, rule ):
+                    raise NotImplementedError(
+                        "no esta implementado que la regla exista "
+                        f"y no sea del target, {rule}" )
+            else:
+                command = build_iptables_port_forward(
+                    forward.protocol, forward.host, info.ip,
+                    forward.guest )
+                command.comment( f"chibi_lxc {cls.name}" )
+                yield command

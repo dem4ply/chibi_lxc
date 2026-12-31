@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 import argparse
 import datetime
 import sys
@@ -11,6 +12,9 @@ from python_hosts import Hosts, HostsEntry
 
 from chibi_lxc.config import configuration
 from chibi_lxc.container import Not_exists_error
+
+
+logger = logging.getLogger( "chibi_lxc.cli" )
 
 
 def get_ip( container, timeout=60 ):
@@ -75,7 +79,8 @@ def check_if_containers_exists_in_config( containers ):
     return result
 
 
-def list_containers(  ):
+def list_containers( args ):
+    user = args.force_user
     containers = configuration.chibi_lxc.containers
     padding = max( map( lambda k: len( k ), containers.keys() ) )
     padding += 2
@@ -86,6 +91,8 @@ def list_containers(  ):
     for group, list_of_container in group_container.items():
         print( group )
         for container in list_of_container:
+            if user:
+                container.force_user = user
             try:
                 if container.is_running:
                     ip = container.info.ip
@@ -112,10 +119,18 @@ def main():
         "--config", type=Chibi_path, default=Chibi_path( 'config.py' ),
         help="python, yaml o json archivo con los settings" )
 
+    parser.add_argument(
+        "--force_user", type=str, default=None,
+        help="usa un usuario en especifico, pensado para usar como root" )
+
     sub_parsers = parser.add_subparsers(
         dest='command', help='sub-command help' )
 
+    """
     parser_list = sub_parsers.add_parser(
+        'list', help='list the backups', )
+    """
+    sub_parsers.add_parser(
         'list', help='list the backups', )
 
     parser_start = sub_parsers.add_parser(
@@ -177,6 +192,15 @@ def main():
         "--update", "-u", action="store_true",
         help="actualiza el archivo de hosts en /etc/hosts" )
 
+    parser_iptables = sub_parsers.add_parser(
+        'iptables', help='ejecuta los portforward con iptables', )
+    parser_iptables.add_argument(
+        "--only_print", dest='only_print', action="store_true",
+        help="solo imprime los comandos de iptables", )
+    parser_iptables.add_argument(
+        "containers", nargs='+', metavar="containers",
+        help="contenedores que ejecutaran los iptables" )
+
     args = parser.parse_args()
     basic_config( level=args.log_level )
     if args.log_level == "INFO":
@@ -187,7 +211,7 @@ def main():
     load_config( args.config )
 
     if args.command == 'list':
-        list_containers()
+        list_containers( args )
 
     if args.command == 'up':
         containers = configuration.chibi_lxc.containers
@@ -218,7 +242,8 @@ def main():
                 container = containers[ container ]
                 container.provision()
                 container.start()
-                time.sleep( 10 )
+                # time.sleep( 10 )
+                get_ip( container )
                 add_address_to_host( container.info.ip, *container.hosts )
                 container.provision()
                 container.run_scripts()
@@ -268,7 +293,6 @@ def main():
                     hosts = " ".join( container.hosts )
                     print( f'{container.name:<15}{state:<15}{ip:<15}{hosts}' )
 
-
     if args.command == 'info':
         containers = configuration.chibi_lxc.containers
         for container in args.containers:
@@ -295,6 +319,25 @@ def main():
         containers = configuration.chibi_lxc.containers
         container = containers[ args.container ]
         container.attach().run()
+
+    if args.command == 'iptables':
+        containers = configuration.chibi_lxc.containers
+        if not check_if_containers_exists_in_config( args.containers ):
+            return 1
+        user = args.force_user
+        for container in args.containers:
+            container = containers[ container ]
+            if user:
+                container.force_user = user
+            commands = container.build_iptables_portforward()
+            if args.only_print:
+                print( f"{container.name}:" )
+                for command in commands:
+                    print( f"\t{command.preview()}:" )
+            else:
+                print( f"{container.name}:" )
+                for command in commands:
+                    command.run()
 
     return 0
 
