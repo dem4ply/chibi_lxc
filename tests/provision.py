@@ -3,7 +3,7 @@
 from chibi.atlas import Chibi_atlas
 from chibi.file import Chibi_path
 import unittest
-from chibi_lxc.container import Container, Not_exists_error
+from chibi_lxc.container import Container
 
 
 class Centos_test( Container ):

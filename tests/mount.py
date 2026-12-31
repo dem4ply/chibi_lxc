@@ -1,9 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-from chibi.atlas import Chibi_atlas
-from chibi.file import Chibi_path
 import unittest
-from chibi_lxc.container import Container, Not_exists_error
+from chibi_lxc.container import Container
 
 
 class Centos_test_without_mount( Container ):
@@ -16,6 +14,7 @@ class Centos_test( Container ):
         "/home/dem4ply/mount/test /mnt/test/ none bind,create=dir 0 0",
         "/home/dem4ply/mount/test2 /mnt/test2/ none bind,create=dir 0 0"
     ]
+
 
 class Centos_test_mount_with_envar( Container ):
     name = 'rocky_test'

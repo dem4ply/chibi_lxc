@@ -24,6 +24,7 @@ class Centos_test_cls_script( Container ):
         'cls.some_script',
     )
 
+
 class Centos_test_cls_script_params( Container ):
     name = 'rocky_test'
     some_script = 'asdf.sh'
