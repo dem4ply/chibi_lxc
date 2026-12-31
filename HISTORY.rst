@@ -2,6 +2,11 @@
 History
 =======
 
+1.1.1 (2026-12-29)
+------------------
+
+* implementacion de port forward usando iptables
+
 1.1.0 (2026-12-29)
 ------------------
 
